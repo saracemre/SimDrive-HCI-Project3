@@ -480,3 +480,73 @@ kbd {
 .sheet .ph-btn.talk { margin-top: 8px; text-align: left; padding: 11px 14px; font-weight: 600; font-size: 15px; }
 .cdial.saved .val { color: #fff; text-shadow: 0 0 10px #4fe08f; }
 .cdial.saved { border-color: #4fe08f; }
+
+/* ================= final version: moves, race, add a route ================= */
+.move-card { left: 22px; top: 64px; width: 300px; padding: 12px 16px !important; }
+.move-card h2 { font-size: 19px !important; }
+.mv { display: flex; gap: 10px; align-items: center; font-size: 15px; line-height: 1.25; padding: 5px 0; opacity: .55; }
+.mv.now { opacity: 1; font-weight: 600; }
+.mv .n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #2a3039; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+.mv.now .n { background: var(--accent); color: #04223a; }
+.mv.done .n { background: var(--green); color: #032; }
+#ph-rmap { width: 100%; height: 150px; background: #eaf0f5; border-radius: 12px; display: block; cursor: crosshair; touch-action: none; }
+.ph-mapinfo { display: flex; justify-content: space-between; font-size: 13px; color: #59636e; margin: 6px 4px 0; }
+.ph-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ph-chips span { padding: 8px 12px; border-radius: 999px; background: #e3e8ee; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ph-chips span.on { background: #ff5a4f; color: #fff; }
+.ph-del { color: #d6332b; font-weight: 700; cursor: pointer; display: inline-block; padding: 6px 0 2px; }
+
+/* ================= phones: touch controls on top of the windshield ================= */
+#phone-open, #phone-close, #rotate { display: none; }
+body.mobile { -webkit-touch-callout: none; touch-action: none; position: fixed; inset: 0; }
+body.mobile kbd, body.mobile .ctl-label, body.mobile #legend, body.mobile .mirror.side { display: none; }
+body.mobile #stage { width: 1218px; height: 576px; }
+body.mobile #windshield { left: 0; top: 0; border-radius: 0; box-shadow: none; }
+body.mobile #dash { left: 0; top: 0; height: 576px; background: none; border: none; display: block; padding: 0; pointer-events: none; }
+body.mobile .dgroup { display: contents; }
+body.mobile #dash .ctl, body.mobile #dash .pedal, body.mobile #wheel-wrap, body.mobile #touch { position: absolute; pointer-events: auto; touch-action: none; }
+body.mobile #dash .ctl, body.mobile #dash .pedal { background-color: rgba(29, 33, 40, .82); justify-content: center; text-align: center; font-size: 17px; font-weight: 600; }
+body.mobile #dash .ctl.on, body.mobile #dash .pedal.on { background-color: rgba(43, 110, 70, .95); }
+body.mobile #wheel-wrap { left: 10px; bottom: 8px; }
+body.mobile #wheel { width: 216px; height: 216px; display: block; opacity: .88; }
+body.mobile #wheel .rim { stroke: #58616e; }
+body.mobile #wheel .spoke { stroke: #4a525e; }
+body.mobile #ind-l, body.mobile #ind-r { bottom: 232px; width: 100px; height: 70px; padding: 4px; gap: 0; font-size: 14px !important; }
+body.mobile #ind-l { left: 12px; } body.mobile #ind-r { left: 122px; }
+body.mobile #brake { right: 12px; bottom: 12px; width: 124px; height: 140px; }
+body.mobile #gas { right: 148px; bottom: 12px; width: 104px; height: 164px; }
+body.mobile .pedal { justify-content: center !important; padding: 0; font-size: 20px !important; }
+body.mobile #hazard-btn { right: 12px; bottom: 164px; width: 124px; height: 66px; font-size: 14px; }
+body.mobile #hazard-btn span { font-size: 0; } body.mobile #hazard-btn span::before { content: "Hazard"; font-size: 17px; }
+body.mobile #mirror-btn { right: 148px; bottom: 188px; width: 104px; height: 66px; }
+body.mobile #gear-btn { right: 12px; bottom: 242px; width: 124px; height: 62px; }
+body.mobile #hb-btn { right: 148px; bottom: 266px; width: 104px; height: 62px; }
+body.mobile[data-screen="REAL"] #ind-l, body.mobile[data-screen="REAL"] #ind-r, body.mobile[data-screen="REAL"] .pedal, body.mobile[data-screen="REAL"] #wheel-wrap { display: none; }
+body.mobile:not([data-screen="S5"]):not([data-screen="S6"]) #hazard-btn, body.mobile:not([data-screen="S5"]) #mirror-btn, body.mobile:not([data-screen="S1"]) #hb-btn { display: none; }
+body.mobile:not([data-screen="S1"]):not([data-move="park"]) #gear-btn { display: none; }
+body.mobile #touch { left: 12px; top: 10px; width: 150px; height: 62px; border-width: 0; background: none; z-index: 12; }
+body.mobile #exit-btn { inset: 0; } body.mobile #exit-btn b { font-size: 19px; letter-spacing: 1px; } body.mobile #exit-btn span { font-size: 12px; }
+body.mobile .ts { padding: 0; }
+body.mobile[data-screen="REAL"] #touch { left: 359px; top: 150px; width: 500px; height: 260px; background: #07090c; border-width: 3px; }
+body.mobile[data-screen="REAL"] .ts { padding: 14px; } body.mobile .ts-tiles { height: 196px; } body.mobile .tile { font-size: 18px; } body.mobile .tile.sim { font-size: 25px; } body.mobile .tile.sim small { font-size: 16px; }
+body.mobile[data-screen="S1"] #touch, body.mobile[data-screen="S8"] #touch { display: none; }
+body.mobile #instr-chip { left: 176px; } body.mobile #instr-msg { left: 176px; top: 66px; font-size: 18px; }
+body.mobile #helpbar { font-size: 16.5px; bottom: 8px; }
+body.mobile #dialwrap.small { right: 270px; }
+body.mobile #dial .lab { font-size: 21px; } body.mobile #dialcap { font-size: 18px; }
+body.mobile .map-card, body.mobile .mistake-card { top: 80px; transform: scale(.72); transform-origin: 0 0; }
+body.mobile .move-card { top: 80px; width: 250px; padding: 6px 12px !important; } body.mobile .move-card h2 { display: none; } body.mobile .mv { display: none; } body.mobile .mv.now { display: flex; font-size: 20px; }
+body.mobile .spot-card, body.mobile .replay-card { top: 80px; } body.mobile .spot-card { left: 176px; width: 420px; padding: 10px 18px !important; } body.mobile .spot-card .big { display: none; } body.mobile .replay-card { width: 400px; padding: 8px 16px !important; }
+body.mobile .cond-wrap { transform: translateX(-53%) scale(.62); transform-origin: 50% 100%; }
+body.mobile #cue { left: 50%; top: 24%; transform: translateX(-50%); font-size: 20px; max-width: 560px; }
+body.mobile #coach { right: 270px; }
+body.mobile #phone-open { display: block; position: absolute; right: 12px; top: 66px; width: 104px; height: 66px; border-radius: 14px; border: 1px solid #58616e; background: rgba(31, 111, 214, .9); color: #fff; font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1.15; z-index: 13; }
+body.mobile #phone-col { display: none; left: 0; top: 0; width: 1218px; height: 576px; background: rgba(5, 7, 10, .8); z-index: 30; justify-content: center; }
+body.mobile.phone-open #phone-col { display: flex; }
+body.mobile #phone { width: 560px; height: 400px; border-width: 4px; border-radius: 24px; transform: scale(1.25); transform-origin: 50% 0; margin-bottom: 100px; touch-action: pan-y; }
+body.mobile #phone-screen { top: 0; touch-action: pan-y; } body.mobile #phone-status, body.mobile .notch { display: none; }
+body.mobile #phone-close { display: block; position: absolute; left: 14px; top: 10px; height: 60px; padding: 0 18px; border-radius: 14px; border: none; background: #e9edf2; color: #15191f; font-family: inherit; font-size: 18px; font-weight: 700; }
+body.mobile #phone-tabs { margin-bottom: 8px; } body.mobile .ptab { font-size: 18px; }
+body.mobile .ins-view { height: 260px; }
+body.mobile .ph-input { font-size: 16px; -webkit-user-select: text; user-select: text; }
+@media (orientation: portrait) { body.mobile #rotate { display: grid; place-items: center; position: fixed; inset: 0; z-index: 99; background: var(--bg); text-align: center; font-size: 18px; line-height: 1.6; } body.mobile #rotate b { font-size: 24px; } }

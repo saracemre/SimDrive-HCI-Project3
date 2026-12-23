@@ -31,7 +31,7 @@ Then go to http://localhost:8000
 | Right indicator    | E             | click the stalk                     |
 | Hazard button      | H             | click it                            |
 | Look in mirror     | M             | click it                            |
-| Handbrake / gear   | B / G         | click them                          |
+| Handbrake / gear (G also picks R when parking) | B / G         | click them                          |
 | Centre touchscreen | -             | click (EXIT SIM: press and hold 1.5 s) |
 | Phone              | -             | click                               |
 
@@ -65,8 +65,19 @@ New functions for the demonstration:
   out loud), Restart from this spot (back 8 seconds). Pause and Hazard work as before.
 * **Delete all saved drives** in the phone settings now really deletes them.
 
-Still under development (the prototype says so when you choose them): Race, Practice a move,
-Add a route, the "car pulls out" hazard.
+Added for the final presentation (after the usability test, so not tested with users yet):
+
+* **Practice a move**: parallel parking and roundabout (seen from above), hill start, highway
+  merge. A card shows the steps and a result card says what went wrong.
+* **Race**: 1.5 km against Can, Elif or both. The computer drives your friends' cars.
+* **Add a route** on the phone: name it, tap the map, mark hard spots. It then appears in
+  **My routes** in the car. Added routes stay until the page is reloaded.
+* **Car pulls out**: the third hazard on the instructor's phone.
+* **Progress** shows example weeks plus the drives and moves you do in this session.
+* **Phones**: open the page on a phone and turn it sideways. The controls are on the screen.
+
+Not included: real two-way voice, and lessons between two real devices. The instructor's phone
+is the second tab on the same screen.
 
 ## Demo tips
 
@@ -89,4 +100,5 @@ for the screenshots in the report.
 
 * `index.html` - the page
 * `style.css` - layout and look
+* `modes.js` - practise a move, race and add a route
 * `app.js` - everything else: screens, road drawing, driving, mistakes, phone, test panel

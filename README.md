@@ -18,7 +18,7 @@ hand-in: the redesigned prototype and the report.
 
 ## Run the prototype
 
-**Try it online:** https://itu-itis22-yesilf21.github.io/SimDrive-HCI-Project3/prototype/ (press F11 for full screen).
+**Try it online:** https://saracemre.github.io/SimDrive-HCI-Project3/prototype/ (press F11 for full screen).
 
 Or run it from a download:
 

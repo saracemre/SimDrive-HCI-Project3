@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <title>SimDrive prototype</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="rotate"><div><b>Turn your phone sideways</b><br>SimDrive works in landscape.</div></div>
 <div id="stage">
 
   <!-- ===================== CAR ===================== -->
@@ -75,7 +77,9 @@
   </section>
 
   <!-- ===================== PHONE ===================== -->
+  <button id="phone-open">Your<br>phone</button>
   <aside id="phone-col">
+    <button id="phone-close">&times; Back to the car</button>
     <div id="phone-tabs">
       <div class="ptab active" data-role="driver">Your phone</div>
       <div class="ptab" data-role="instructor">Instructor's phone</div>
@@ -131,6 +135,7 @@
     </div>
   </div>
 </div>
+<script src="modes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

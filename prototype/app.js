@@ -90,10 +90,10 @@ const HOME = [
   { id: 'review', label: 'Last\ndrive', cap: 'See your mistakes and watch them again' },
 ];
 const MOVES = [
-  { label: 'Parallel\nparking', cap: 'Park between two cars on the right' },
-  { label: 'Hill\nstart', cap: 'Start on a steep street without rolling back' },
-  { label: 'Round-\nabout', cap: 'Enter, signal and leave a two-lane roundabout' },
-  { label: 'Highway\nmerge', cap: 'Join fast traffic from a ramp' },
+  { id: 'park', label: 'Parallel\nparking', cap: 'Park between two cars on the right' },
+  { id: 'hill', label: 'Hill\nstart', cap: 'Start on a steep street without rolling back' },
+  { id: 'round', label: 'Round-\nabout', cap: 'Enter, signal and leave a two-lane roundabout' },
+  { id: 'merge', label: 'Highway\nmerge', cap: 'Join fast traffic from a ramp' },
 ];
 const PAUSE = [
   { id: 'resume', label: 'Resume', cap: 'Continue from here' },
@@ -163,7 +163,7 @@ const PEOPLE = [
 const CAR_COLORS = ['#c0392b', '#2c6fbb', '#e5e7ea', '#2d3436', '#8e44ad', '#16a085', '#d4a017', '#7f8c8d'];
 
 // ------------------------------------------------------------------ state
-const MENU = new Set(['S1', 'S2', 'S3R', 'S3M', 'S4', 'LESSON', 'S6', 'S7', 'S7B', 'SPOT', 'COMFORT']);
+const MENU = new Set(['S1', 'S2', 'S3R', 'S3M', 'S4', 'LESSON', 'S6', 'S7', 'S7B', 'SPOT', 'COMFORT', 'RACE', 'RESULT']);
 
 const st = {
   screen: 'REAL', sim: false, handbrake: true, gear: 'P',
@@ -181,6 +181,7 @@ const st = {
   driveHold: null, coachUntil: 0, pendingReplay: null, spot: null,
   comfort: { fov: false, soft: false }, comfortBefore: null,
   ink: { on: false, strokes: [], cur: null }, deleted: false,
+  result: null, moveScore: {}, history: [],
 };
 
 function resetWorld(screen = 'REAL') {
@@ -196,6 +197,7 @@ function resetWorld(screen = 'REAL') {
   st.driveHold = null; st.coachUntil = 0; st.pendingReplay = null; st.spot = null;
   st.comfort = { fov: false, soft: false }; st.comfortBefore = null;
   st.ink = { on: false, strokes: [], cur: null }; st.deleted = false;
+  st.result = null; st.moveScore = {}; st.history = [];
   $('#coach').style.display = 'none';
   $('#toast').style.display = 'none'; $('#cue').style.display = 'none'; $('#instr-msg').style.display = 'none';
   $('#hazard-banner').className = '';
@@ -375,12 +377,14 @@ function choose() {
     else if (o.id === 'moves') go('S3M');
     else if (o.id === 'routes') go('S3R');
     else if (o.id === 'lesson') go('LESSON');
-    else if (o.id === 'race') underDev('Racing with friends');
+    else if (o.id === 'race') go('RACE');
     else if (o.id === 'review') openReview(st.lastSession);
     return;
   }
   if (s === 'S3R') { st.scenario = { kind: 'route', route: ROUTES[aimIndex(ROUTES.length)] }; st.from4 = 'S3R'; goS4(); return; }
-  if (s === 'S3M') { underDev('Practising "' + MOVES[aimIndex(MOVES.length)].label.replace('\n', ' ').replace('- ', '') + '"'); return; }
+  if (s === 'S3M') { startMove(MOVES[aimIndex(MOVES.length)].id); return; }
+  if (s === 'RACE') { startRace(RACE_OPTS[aimIndex(RACE_OPTS.length)].ids); return; }
+  if (s === 'RESULT') { st.result.opts[aimIndex(st.result.opts.length)].act(); return; }
   if (s === 'S4') {
     if (st.cond.dial < 3) confirmCond('brake');
     else startDrive();
@@ -448,17 +452,17 @@ function openInviteOnPhone() {
   const ph = st.phone;
   ph.role = 'driver'; ph.screen = 'P2'; ph.sheet = null; ph.q = ''; ph.fromCar = true;
   log('invite_opened_from_car');
-  renderPhone();
+  renderPhone(); phoneOpen(true);
   glow(['#phone'], 3200);
-  toast(ico('phone') + 'We opened the invite on your phone.<br><span style="font-weight:400;font-size:15px;color:#c9d1da">Pick your instructor there and tap Send invite. &rarr;</span>', 3600, 'good', true);
+  toast(ico('phone') + 'We opened the invite on your phone.<br><span style="font-weight:400;font-size:15px;color:#c9d1da">Pick your instructor there and tap Send invite.</span>', 3600, 'good', true);
 }
 
 function back() {
   const s = st.screen;
   log('back', { screen: s });
   if (s === 'S1') go('REAL');
-  else if (s === 'S2') toast('This is the home screen. To leave simulation mode, hold the brake for 2 seconds.', 3000);
-  else if (s === 'S3R' || s === 'S3M' || s === 'LESSON' || s === 'S7') go('S2');
+  else if (s === 'S2') toast('This is the home screen. To leave simulation mode, hold the brake for 1.5 seconds.', 3000);
+  else if (s === 'S3R' || s === 'S3M' || s === 'LESSON' || s === 'S7' || s === 'RACE' || s === 'RESULT') go('S2');
   else if (s === 'S4') { if (st.cond.dial > 0) { st.cond.dial--; renderScreen(); } else go(st.from4); }
   else if (s === 'S6') resumeDrive();
   else if (s === 'S7B' || s === 'SPOT') go('S7');
@@ -477,7 +481,7 @@ function indicator(dir) {
   if (st.screen === 'S5' && st.drive) {
     const d = st.drive;
     d.blink = d.blink === dir ? null : dir;
-    if (d.blink) d.blinkAt[dir] = d.t;
+    if (d.blink) { d.blinkAt[dir] = d.t; d.blinkOffAt = 0; }
     return;
   }
   if (!MENU.has(st.screen)) return;
@@ -491,7 +495,11 @@ function hazardButton() {
 }
 function lookMirror() {
   st.mirrorUntil = now() + 1100;
-  if (st.drive && st.screen === 'S5') st.drive.lastMirror = st.drive.t;
+  if (st.drive && st.screen === 'S5') {
+    const d = st.drive;
+    d.lastMirror = d.t;
+    if (d.move === 'merge') cue('mirror', mergeCar(d, 13) ? 'A car is beside you on the left. Wait.' : 'The left lane is clear.', false);
+  }
   log('mirror');
 }
 function handbrake() {
@@ -500,14 +508,19 @@ function handbrake() {
   if (st.screen === 'S1') renderScreen();
 }
 function gearLever() {
+  if (st.screen === 'S5' && st.drive && st.drive.move === 'park') {   // parking is the one place that needs reverse
+    if (Math.abs(st.drive.v) > 1) toast('Stop first, then change gear.', 1800);
+    else { st.drive.rev = !st.drive.rev; log('gear_virtual', st.drive.rev ? 'R' : 'D'); }
+    return;
+  }
   if (st.sim) { toast('In simulation the virtual car is automatic. The real car stays in P.', 2800); return; }
   st.gear = st.gear === 'P' ? 'D' : 'P'; log('gear', st.gear);
   if (st.screen === 'S1') renderScreen();
 }
 
-function underDev(what) {
-  log('undev', what);
-  toast(ico('cone') + esc(what) + ' is under development.<br><span style="font-weight:400;font-size:15px;color:#c9d1da">This part is not in the prototype yet.</span>', 2600, 'dev', true);
+function normalApp(what) {
+  log('normal_app', what);
+  toast(esc(what) + ' is one of the car&rsquo;s own apps.<br><span style="font-weight:400;font-size:15px;color:#c9d1da">SimDrive does not change it. Tap <b>Simulation mode</b> to start.</span>', 2600, '', true);
 }
 
 // ------------------------------------------------------------------ sim on/off
@@ -525,7 +538,7 @@ function startSim() {
 function startExit(method) {
   log('exit_start', method);
   if (!st.sim) { go('REAL'); return; }
-  if (st.drive && st.drive.t > 5) st.lastSession = sessionFrom(st.drive);
+  if (st.drive && st.drive.t > 5 && realDrive(st.drive)) keepSession(sessionFrom(st.drive));
   st.s8 = { start: now(), method, off: false };
   go('S8');
 }
@@ -556,8 +569,9 @@ function newDrive(o) {
     z: 0, x: 1.75, v: 0, t: 0, moving: 0, mistakes: [], lastMirror: -99, blink: null, blinkAt: { L: -99, R: -99 }, blinkOffAt: 0,
     lane: 'R', over: 0, maxOver: 0, last: {}, cars: [], lights: [], hazard: null, hazardIn: o.lesson ? 12 : null,
     spotsShown: {}, snaps: [], snapAt: 0, coached: false,
-    spotType: o.spot || null, spotClean: 0, spotDone: false,
+    spotType: o.spot || null, spotClean: 0, spotDone: false, limit: 50, move: o.move || null,
   };
+  if (o.kind === 'move' || o.kind === 'race') return setupMode(d);
   if (o.spot) { setupSpotDrive(d, o.spot); return d; }
   const n = [3, 6, 10][o.traffic];
   for (let i = 0; i < n; i++) {
@@ -632,25 +646,30 @@ function restartDrive() {
 function endDrive() {
   log('end_drive');
   if (st.drive.kind === 'spot') { st.drive = null; go('S7'); return; }
+  if (st.drive.kind === 'move') { st.drive = null; go('S3M'); return; }
+  if (st.drive.kind === 'race') { st.drive = null; go('S2'); return; }
   const sess = sessionFrom(st.drive);
-  st.lastSession = sess; st.drive = null;
+  keepSession(sess); st.drive = null;
   openReview(sess);
 }
+// moves, races and practised spots have their own result; they do not replace the last drive
+function realDrive(d) { return !['move', 'race', 'spot'].includes(d.kind); }
+function keepSession(sess) { st.lastSession = sess; st.history.push(sess); }
 function sessionFrom(d) {
   return {
     id: 'live' + Math.round(now()), when: 'Just now',
     route: d.route ? d.route.name : (d.lesson ? 'Lesson with ' + instrName() : 'Free drive'),
     length: fmt(d.t), cond: TIMES[d.time] + ', ' + WEATHERS[d.weather].toLowerCase(),
-    mistakes: d.mistakes.map(m => ({ type: m.type, at: m.at, text: m.text })),
+    mistakes: d.mistakes.map(m => ({ type: m.type, at: m.at, text: m.text, kind: m.kind })),
   };
 }
 
-function addMistake(type, text) {
+function addMistake(type, text, kind) {
   const d = st.drive;
   const cd = COOLDOWN[type] || 0;
   if (cd && d.last[type] != null && d.t - d.last[type] < cd) return;
   d.last[type] = d.t;
-  d.mistakes.push({ type, at: d.t, text });
+  d.mistakes.push({ type, at: d.t, text, kind });
   cue(type, MI[type].cue, MI[type].sev >= 3);
   log('mistake', type);
   if (d.kind === 'spot' && (type === d.spotType || (d.spotType === 'mirror' && type === 'signal') || (d.spotType === 'signal' && type === 'mirror'))) spotResult(false);
@@ -665,6 +684,7 @@ function cue(type, text, bad) {
 
 function updateDrive(dt) {
   const d = st.drive;
+  if (d.kind === 'move' || d.kind === 'race') { updateMode(dt); return; }
   d.t += dt;
   // speed
   let acc = d.v > 0 ? -1.4 : 0;
@@ -770,7 +790,7 @@ function updateDrive(dt) {
 // ---- Part 3: instructor's "Restart from this spot": back 8 seconds, standing still
 function restartFromSpot() {
   const d = st.drive;
-  if (!d || !(st.screen === 'S5' || st.screen === 'S6')) return false;
+  if (!d || !realDrive(d) || !(st.screen === 'S5' || st.screen === 'S6')) return false;
   const back = Math.min(8, d.snaps.length);
   if (!back) return false;
   const s = JSON.parse(d.snaps[d.snaps.length - back]);
@@ -785,7 +805,7 @@ function restartFromSpot() {
 
 function sendHazard(kind) {
   const d = st.drive;
-  if (!d || st.screen !== 'S5' || (d.hazard && !d.hazard.gone)) return false;
+  if (!d || !realDrive(d) && d.kind !== 'spot' || st.screen !== 'S5' || (d.hazard && !d.hazard.gone)) return false;
   const lead = clamp(d.v / 3.6 * 2.8 + 10, 22, 48);
   const laneX = d.lane === 'L' ? -1.75 : 1.75;
   d.hazard = { kind, z: d.z + lead, x: 6.4, tx: laneX, shownAt: d.t, reactAt: null, done: false, result: null, stopT: 0, gone: false };
@@ -804,9 +824,9 @@ function updateHazard(dt) {
     if (!h.reactAt && st.brake) { h.reactAt = d.t; log('hazard_react', { rt: +(h.reactAt - h.shownAt).toFixed(2), held: true }); }
     if (h.x > h.tx) h.x = Math.max(h.tx, h.x - 2.6 * dt);
     const gap = h.z - d.z;
-    if (gap < 3.4 && Math.abs(h.x - d.x) < 1.7) {
+    if (gap < 3.4 && Math.abs(h.x - d.x) < (h.kind === 'car' ? 2.9 : 1.7)) {
       h.done = true; h.result = 'hit'; d.v = 0; d.z = h.z - 3.4;
-      addMistake('hazard', 'You did not stop in time for the cyclist.');
+      addMistake('hazard', 'You did not stop in time for the ' + h.kind + '.', h.kind);
       if (d.lesson) instrSay('Too late. Brake as soon as you see something like this.', 5200);
       finishHazard();
     } else if (d.v < 1 && gap < 32) {
@@ -859,7 +879,7 @@ function sendReplayToCar(idx) {
   log('replay_to_car', { type: m.type, screen: st.screen });
   if (st.screen === 'S5') { ph.flash = { kind: 'amber', text: 'You are driving. Pause or finish the drive first, then try again.' }; }
   else if (st.sim && st.screen !== 'S8') {
-    playOnWindshield(m);
+    playOnWindshield(m); phoneOpen(false);
     ph.flash = { kind: 'green', text: 'Playing on the windshield now. Look up.' };
   } else {
     st.pendingReplay = m;
@@ -933,6 +953,8 @@ function hideRing() { $('#ring').style.display = 'none'; $('#hud').classList.rem
 // ------------------------------------------------------------------ rendering: screens
 function renderScreen() {
   const s = st.screen;
+  document.body.dataset.screen = s;
+  document.body.dataset.move = (s === 'S5' && st.drive && st.drive.move) || '';
   // badge
   const badge = $('#badge');
   if (st.sim) { badge.className = 'sim'; badge.innerHTML = '<span class="dot"></span>Car is parked. Real driving is off.'; }
@@ -1010,6 +1032,14 @@ function renderPanel() {
         <div class="lstep ${cls(3)}"><span class="num">3</span><span class="where">${ico('play')}In the car</span>
           <div class="what">Press the <b>brake</b> to start the lesson.</div></div>
       </div></div>`;
+  } else if (s === 'S5' && st.drive && st.drive.kind === 'move') {
+    h = movePanel(st.drive);
+  } else if (s === 'RACE') {
+    h = `<div class="card glass title-card"><h2>Race your friends</h2><p>1.5 km closed track, no speed limit. Watch out for the cones.</p></div>`;
+  } else if (s === 'RESULT') {
+    const re = st.result;
+    h = `<div class="card glass spot-card ${re.ok ? 'ok' : 'no'}"><div class="big">${ico(re.ok ? 'check' : 'target')}</div>
+      <h2>${esc(re.title)}</h2><p style="white-space:pre-wrap">${esc(re.text)}</p><div class="score">${esc(re.score)}</div></div>`;
   } else if (s === 'S6') {
     h = `<div class="card glass title-card"><h2>Paused</h2><p>${st.drive && st.drive.pausedByInstr ? 'Your instructor paused the drive.' : 'Nothing moves while the drive is paused.'}</p></div>`;
   } else if (s === 'COMFORT') {
@@ -1059,6 +1089,8 @@ function dialForScreen() {
     case 'SPOT': return { opts: SPOT_OPTS, small: true };
     case 'S7': return { opts: st.reviewList.map(m => ({ label: MI[m.type].title, sev: MI[m.type].sev })).concat([{ label: 'Done', cap: 'Back to home' }]) };
     case 'S7B': return { opts: REPLAY_OPTS, small: true };
+    case 'RACE': return { opts: RACE_OPTS };
+    case 'RESULT': return { opts: st.result.opts, small: true };
     default: return null;
   }
 }
@@ -1130,7 +1162,7 @@ function renderMap(r) {
   el.innerHTML = `<svg viewBox="0 0 230 140" preserveAspectRatio="none">${grid}<polyline points="${pts}" fill="none" stroke="#5cc4ff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${sx * 2.3}" cy="${sy * 1.4}" r="6" fill="#2fbf68"/><rect x="${ex * 2.3 - 6}" y="${ey * 1.4 - 6}" width="12" height="12" fill="#fff"/>${dots}</svg>
     <div class="info"><b>${esc(r.name)}</b><span class="muted" style="font-size:14px">${r.km} km &middot; ${esc(r.note)}</span>
-    <div class="spots">&#9679; ${r.spots.length} hard spot${r.spots.length > 1 ? 's' : ''}: ${r.spots.map(s => esc(s.label)).join(', ')}</div></div>`;
+    <div class="spots">${r.spots.length ? '&#9679; ' + r.spots.length + ' hard spot' + (r.spots.length > 1 ? 's' : '') + ': ' : 'No hard spots marked'}${r.spots.map(s => esc(s.label)).join(', ')}</div></div>`;
 }
 function renderMistakeCard(i) {
   const el = $('#mcard'); if (!el) return;
@@ -1212,7 +1244,7 @@ $('#touch').addEventListener('click', e => {
   const k = el.dataset.touch;
   if (k === 'sim') openStartCheck();
   else if (k === 'cancel') { log('touch_cancel'); go('REAL'); }
-  else underDev(k);
+  else normalApp(k);
 });
 
 // ------------------------------------------------------------------ rendering: phone
@@ -1261,9 +1293,11 @@ function renderPhone() {
     }
   } else if (ph.screen === 'P4') {
     h = `<div class="ph-head">${backBtn}</div><div class="ph-sub">Saved routes</div>
-      <div class="ph-list">${ROUTES.map(r => `<div class="ph-row">${PH_ICON('route', '#1f6fd6')}<div><div>${esc(r.name)}</div><div class="spot-list">${r.spots.length} hard spot${r.spots.length > 1 ? 's' : ''}: ${r.spots.map(s => esc(s.label)).join(', ')}</div></div><span class="rt">${r.km} km</span></div>`).join('')}</div>
+      <div class="ph-list">${ROUTES.map(r => `<div class="ph-row">${PH_ICON('route', '#1f6fd6')}<div><div>${esc(r.name)}</div><div class="spot-list">${r.spots.length ? r.spots.length + ' hard spot' + (r.spots.length > 1 ? 's' : '') + ': ' : 'No hard spots marked'}${r.spots.map(s => esc(s.label)).join(', ')}</div></div><span class="rt">${r.km} km${r.mine ? `<br><span class="ph-del" data-ph="rdel:${r.id}">Delete</span>` : ''}</span></div>`).join('')}</div>
       <div class="ph-list" style="margin-top:12px"><div class="ph-row" data-ph="toggle:saveDrives">Save my real drives as routes<span class="toggle${ph.saveDrives ? ' on' : ''}"></span></div></div>
-      <button class="ph-btn ghost" data-ph="undev:Adding a new route">+ Add a route</button>`;
+      ${ROUTES.length < 6 ? '<button class="ph-btn ghost" data-ph="radd">+ Add a route</button>' : '<div class="ph-card">You can keep 6 routes. Delete one of yours to add another.</div>'}`;
+  } else if (ph.screen === 'P8') {
+    h = newRouteHtml(ph.nr, '<span class="ph-back" data-ph="go:P4">&lsaquo; Back</span>');
   } else if (ph.screen === 'P5') {
     // Part 3, issue 3: say first where replays play, and let each mistake be sent to the car
     const ls = st.lastSession;
@@ -1278,13 +1312,18 @@ function renderPhone() {
       <div class="ph-list">${sorted.map((m, i) => `<div class="ph-row mrow" style="cursor:default"><div class="mtop"><span class="tag s${MI[m.type].sev}">${SEV[MI[m.type].sev]}</span><span class="rt">${fmt(m.at)}</span></div><div style="font-size:13px">${esc(m.text)}</div><button class="ph-mini" data-ph="replay:${i}">&#9654; Watch in car</button></div>`).join('') || '<div class="ph-row">No mistakes</div>'}</div>`;
     }
   } else if (ph.screen === 'P6') {
-    const data = [9, 7, 7, 5, 4], mx = 10;
+    // example weeks, plus the drives you really did in this session
+    const live = st.history, liveN = live.reduce((n, x) => n + x.mistakes.length, 0);
+    const data = [9, 7, 7, 5, 4 + liveN], mx = Math.max(10, ...data) * 1.05;
+    const mins = 85 + Math.round(live.reduce((n, x) => n + parseTime(x.length), 0) / 60);
+    const moves = Object.keys(st.moveScore);
     h = `<div class="ph-head">${backBtn}</div><div class="ph-sub">Progress</div>
       <div class="ph-card"><div class="lbl">Mistakes per week</div>
       <div class="chart-bars">${data.map(v => `<div style="height:${v / mx * 100}%"><span>${v}</span></div>`).join('')}</div>
       <div class="chart-x"><span>W1</span><span>W2</span><span>W3</span><span>W4</span><span>This</span></div></div>
-      <div class="ph-card green">Mirror mistakes went down from 4 to 1. Keep going!</div>
-      <div class="ph-card"><div class="lbl">Practice time this week</div><b>1 h 25 min</b> in 4 drives</div>`;
+      ${live.length ? `<div class="ph-card green">Your ${live.length === 1 ? 'drive' : live.length + ' drives'} today: ${liveN} mistake${liveN === 1 ? '' : 's'}. Already counted in this week.</div>` : '<div class="ph-card green">Mirror mistakes went down from 4 to 1. Keep going!</div>'}
+      <div class="ph-card"><div class="lbl">Practice time this week</div><b>${Math.floor(mins / 60)} h ${mins % 60} min</b> in ${4 + live.length} drives</div>
+      ${moves.length ? `<div class="ph-card"><div class="lbl">Moves you practised today</div>${moves.map(k => `${MOVE_INFO[k].name}: right ${st.moveScore[k].wins} of ${st.moveScore[k].tries}`).join('<br>')}</div>` : ''}`;
   } else if (ph.screen === 'P7') {
     const opts = ['Only me', 'Me and my instructor', 'Instructor and parents'];
     h = `<div class="ph-head">${backBtn}</div><div class="ph-sub">Settings</div>
@@ -1305,18 +1344,19 @@ function renderPhone() {
     ph.q = inp.value; const pos = inp.selectionStart; renderPhone();
     const n = $('#ph-search'); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
   });
+  const rn = $('#ph-rname');
+  if (rn) rn.addEventListener('input', () => { ph.nr.name = rn.value; $('#ph-rsave').disabled = !newRouteReady(ph.nr); });
   drawInstructorView();
   bindInkCanvas();
 }
 function sheetHtml(s) {
-  if (s.type === 'undev') return `<div class="sheet"><h4>Under development</h4><p>${esc(s.text)} is not in the prototype yet.</p><button class="ph-btn" data-ph="close">OK</button></div>`;
   if (s.type === 'delete') return st.deleted
     ? `<div class="sheet"><h4>No saved drives</h4><p>You already deleted all saved drives.</p><button class="ph-btn ghost" data-ph="close">OK</button></div>`
     : `<div class="sheet"><h4>Delete all saved drives?</h4><p>This deletes 14 drives and their replays. You cannot undo this.</p><button class="ph-btn red" data-ph="delete">Delete</button><button class="ph-btn ghost" data-ph="close">Cancel</button></div>`;
   if (s.type === 'talk') return `<div class="sheet"><h4>Say to Deniz</h4><p>Deniz hears it in the car and sees it on the windshield.</p>
     ${TALK.map((t, i) => `<button class="ph-btn ghost talk" data-ph="say:${i}">&ldquo;${esc(t)}&rdquo;</button>`).join('')}<button class="ph-btn ghost" data-ph="close">Close</button></div>`;
   if (s.type === 'hazard') return `<div class="sheet"><h4>Send a hazard</h4><p>It appears on Deniz's road a few seconds ahead.</p>
-    <button class="ph-btn red" data-ph="hz:cyclist">Cyclist pulls out</button><button class="ph-btn red" data-ph="hz:child">Child runs out</button><button class="ph-btn ghost" data-ph="undev:Car pulls out">Car pulls out</button><button class="ph-btn ghost" data-ph="close">Cancel</button></div>`;
+    <button class="ph-btn red" data-ph="hz:cyclist">Cyclist pulls out</button><button class="ph-btn red" data-ph="hz:child">Child runs out</button><button class="ph-btn red" data-ph="hz:car">Car pulls out</button><button class="ph-btn ghost" data-ph="close">Cancel</button></div>`;
   return '';
 }
 function instructorPhone() {
@@ -1403,7 +1443,12 @@ $('#phone').addEventListener('click', e => {
   else if (k === 'share') ph.share = +v;
   else if (k === 'sheet') ph.sheet = { type: v };
   else if (k === 'close') ph.sheet = null;
-  else if (k === 'undev') { log('undev', v); ph.sheet = { type: 'undev', text: v }; }
+  else if (k === 'radd') { ph.nr = { name: '', pts: [], spots: [] }; ph.screen = 'P8'; }
+  else if (k === 'rmap') { const b = el.getBoundingClientRect(); if (ph.nr.pts.length < 10) ph.nr.pts.push([clamp((e.clientX - b.left) / b.width * 100, 3, 97), clamp((e.clientY - b.top) / b.height * 100, 4, 96)]); }
+  else if (k === 'rundo') ph.nr.pts.pop();
+  else if (k === 'rspot') { const n = SPOT_KINDS[+v], i = ph.nr.spots.indexOf(n); if (i < 0) ph.nr.spots.push(n); else ph.nr.spots.splice(i, 1); }
+  else if (k === 'rsave') { saveNewRoute(ph.nr); ph.screen = 'P4'; if (st.screen === 'S3R') renderScreen(); }
+  else if (k === 'rdel') { const i = ROUTES.findIndex(q => q.id === v && q.mine); if (i >= 0) ROUTES.splice(i, 1); if (st.screen === 'S3R') renderScreen(); }
   else if (k === 'hz') {
     ph.sheet = null;
     if (!sendHazard(v)) toast('Deniz is not driving right now.', 2000);
@@ -1468,6 +1513,7 @@ function drawWorld(v, t) {
   // stop lines
   (v.lights || []).forEach(L => { const z = L.z - v.z; if (z > 1 && z < 300) groundQuad(-3.45, 3.45, z, z + 0.45, cam, v.tipStop && L === v.tipStop ? '#ff4136' : p.line); });
 
+  drawModeExtras(v);
   // buildings (far to near)
   const B = 24, kb0 = Math.floor((v.z - 20) / B), kb1 = Math.floor((v.z + 330) / B);
   for (let k = kb1; k >= kb0; k--) {
@@ -1507,14 +1553,15 @@ function drawWorld(v, t) {
     items.push({ z: k * 16 + 6 - v.z, type: 'tree', x: s * 5.8, id: k * 2 + s });
   }
   for (let k = Math.floor((v.z + 300) / 34); k >= Math.floor((v.z - 5) / 34); k--) items.push({ z: k * 34 + 14 - v.z, type: 'lamp', x: 4.3 * (k % 2 ? 1 : -1) });
-  for (let k = Math.floor((v.z + 300) / 300); k >= Math.floor((v.z - 5) / 300); k--) items.push({ z: k * 300 + 90 - v.z, type: 'sign', x: 4.6 });
+  for (let k = Math.floor((v.z + 300) / 300); k >= Math.floor((v.z - 5) / 300); k--) if (v.limit !== null) items.push({ z: k * 300 + 90 - v.z, type: 'sign', x: 4.6 });
   (v.lights || []).forEach(L => items.push({ z: L.z + 1 - v.z, type: 'light', x: 4.4, L }));
   items.filter(o => o.z > 1.2 && o.z < 330).sort((a, b) => b.z - a.z).forEach(o => drawItem(o, cam, p, v));
   // cars and hazard (far to near)
   const road2 = [];
   (v.cars || []).forEach(c => road2.push({ z: c.z - v.z, c }));
+  (v.cones || []).forEach(c => { if (!c.hit) road2.push({ z: c.z - v.z, k: c }); });
   if (v.hazard && !v.hazard.gone) road2.push({ z: v.hazard.z - v.z, h: v.hazard });
-  road2.filter(o => o.z > 1.5 && o.z < 300).sort((a, b) => b.z - a.z).forEach(o => o.c ? drawCar(o.c, o.z, cam, p, v) : drawCyclist(o.h, o.z, cam, v));
+  road2.filter(o => o.z > 1.5 && o.z < 300).sort((a, b) => b.z - a.z).forEach(o => o.k ? drawCones(o.k, o.z, cam) : o.c ? drawCar(o.c, o.z, cam, p, v) : drawCyclist(o.h, o.z, cam, v));
 
   // night light
   if (v.time === 3) {
@@ -1550,7 +1597,7 @@ function drawItem(o, cam, p, v) {
     g.fillStyle = '#8a9097'; g.fillRect(x0 - 0.04 * sc, sy, 0.08 * sc, y0 - sy);
     g.beginPath(); g.arc(sx, sy, 0.38 * sc, 0, 7); g.fillStyle = '#e1251b'; g.fill();
     g.beginPath(); g.arc(sx, sy, 0.29 * sc, 0, 7); g.fillStyle = '#fff'; g.fill();
-    if (sc > 12) { g.fillStyle = '#111'; g.font = `700 ${Math.round(0.3 * sc)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('50', sx, sy + 0.02 * sc); }
+    if (sc > 12) { g.fillStyle = '#111'; g.font = `700 ${Math.round(0.3 * sc)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(v.limit || 50), sx, sy + 0.02 * sc); }
   } else if (o.type === 'light') {
     const L = o.L, [x0, y0] = P(o.x, o.z, 0, cam), [bx, by] = P(o.x, o.z, 4.6, cam), sc = F / o.z;
     g.fillStyle = '#2b2f35'; g.fillRect(x0 - 0.07 * sc, by, 0.14 * sc, y0 - by);
@@ -1583,6 +1630,7 @@ function drawCar(c, z, cam, p, v) {
 }
 function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fill(); }
 function drawCyclist(h, z, cam, v) {
+  if (h.kind === 'car') { drawSideCar(h, z, cam); return; }
   const sc = F / z;
   const [bx, by] = P(h.x, z, 0, cam);
   g.lineWidth = Math.max(1.5, 0.07 * sc); g.lineCap = 'round';
@@ -1657,7 +1705,7 @@ function replayView(m, u) {
     const k = clamp((u - 1.5) / 2, 0, 1), e = k * k * (3 - 2 * k);
     return Object.assign(base, { z: u * 13, x: 1.75 - 3.5 * e, cars: [{ x: 1.75, z: 40 + u * 10, v: 36, color: '#2c6fbb' }], tip: m.type, k: e });
   }
-  if (m.type === 'hazard') return Object.assign(base, { time: 1, z: Math.min(u, 4) * 12, hazard: { x: clamp(6.4 - u * 2.6, 1.75, 9), z: 56, kind: 'cyclist' }, tip: 'hazard' });
+  if (m.type === 'hazard') return Object.assign(base, { time: 1, z: Math.min(u, 4) * 12, hazard: { x: clamp(6.4 - u * 2.6, 1.75, 9), z: 56, kind: m.kind || 'cyclist' }, tip: 'hazard' });
   return Object.assign(base, { z: u * 12, tip: 'other' });
 }
 function drawTip(v, u) {
@@ -1689,7 +1737,7 @@ function drawTip(v, u) {
     tipBox(W / 2 + 40, 240, 'Turn on the left indicator first, then move over.', '#c2cad3');
     if (Math.floor(u * 2.5) % 2 === 0) { g.fillStyle = '#3be37b'; g.font = '900 46px sans-serif'; g.textAlign = 'center'; g.fillText('◀', W / 2 - 160, H - 120); }
   } else if (v.tip === 'hazard') {
-    tipBox(W / 2 + 40, 240, 'Brake as soon as you see the cyclist.', '#ff4136');
+    tipBox(W / 2 + 40, 240, 'Brake as soon as you see the ' + v.hazard.kind + '.', '#ff4136');
   }
   g.restore();
 }
@@ -1699,7 +1747,7 @@ function currentView() {
   const s = st.screen;
   if (s === 'S5' || s === 'S6') {
     const d = st.drive;
-    return { time: d.time, weather: d.weather, z: d.z, x: d.x, cars: d.cars, lights: d.lights, hazard: d.hazard };
+    return { time: d.time, weather: d.weather, z: d.z, x: d.x, cars: d.cars, lights: d.lights, hazard: d.hazard, limit: d.limit, cones: d.cones, laneEnd: d.move === 'merge' ? RAMP_END : 0, finish: d.kind === 'race' ? RACE_LEN : null };
   }
   if (s === 'S4') { const pv = condPreview(); return { time: pv[0], weather: pv[1], z: 40, x: 1.75, cars: [], lights: [] }; }
   return { time: 1, weather: 0, z: 40, x: 1.75, cars: [{ x: -1.75, z: 95, v: 0, color: '#c0392b' }], lights: [] };
@@ -1716,7 +1764,8 @@ function draw(t) {
     const e = t - st.s8.start;
     if (e < EXIT_FADE) { drawWorld(currentViewExit(), t); g.fillStyle = `rgba(0,0,0,${e / EXIT_FADE})`; g.fillRect(0, 0, W, H); }
     else { drawGarage(); }
-  } else drawWorld(currentView(), t);
+  } else if ((s === 'S5' || s === 'S6') && (st.drive.move === 'park' || st.drive.move === 'round')) drawTopDown(st.drive);
+  else { drawWorld(currentView(), t); if (s === 'S5' && st.drive.kind === 'race') drawCountdown(st.drive); }
   // fade in to the virtual world after start
   if (st.fadeIn && t - st.fadeIn < 700) { g.fillStyle = `rgba(0,0,0,${1 - (t - st.fadeIn) / 700})`; g.fillRect(0, 0, W, H); }
   // mirror look
@@ -1734,7 +1783,7 @@ function updateHUD(t) {
   $('#wheel').style.transform = `rotate(${st.wheel}deg)`;
   $('#gas').classList.toggle('on', st.keys.gas);
   $('#brake').classList.toggle('on', st.brake);
-  $('#gear-val').textContent = st.sim ? 'P (locked)' : st.gear;
+  $('#gear-val').textContent = st.screen === 'S5' && st.drive && st.drive.move === 'park' ? (st.drive.rev ? 'R' : 'D') : st.sim ? 'P (locked)' : st.gear;
   $('#hb-val').textContent = st.handbrake ? 'ON' : 'OFF';
   $('#hb-btn').classList.toggle('on', st.handbrake);
   const d = st.drive;
@@ -1757,13 +1806,14 @@ function updateHUD(t) {
 
   // driving HUD
   if (st.screen === 'S5' && d) {
-    const sp = $('#speedo');
-    sp.className = 'glass' + (d.v > 53 ? ' over' : '');
-    sp.innerHTML = `<span class="blink ${d.blink === 'L' && ph ? 'on' : ''}">&#9664;</span><span class="spd">${Math.round(d.v)}</span><span class="unit">km/h</span><span class="limit">50</span><span class="blink ${d.blink === 'R' && ph ? 'on' : ''}">&#9654;</span><span class="mist">${d.mistakes.length} mistake${d.mistakes.length === 1 ? '' : 's'}</span>`;
-    if (d.v > 53 && t > st.cueUntil - 2800) cue('speed', 'Too fast: ' + Math.round(d.v) + ' / 50', false);
+    const sp = $('#speedo'), realSpeed = d.kind !== 'move' && d.kind !== 'race';
+    sp.className = 'glass' + (realSpeed && d.v > 53 ? ' over' : '');
+    sp.innerHTML = `<span class="blink ${d.blink === 'L' && ph ? 'on' : ''}">&#9664;</span><span class="spd">${Math.round(Math.abs(d.v))}</span><span class="unit">km/h</span>${d.limit ? `<span class="limit">${d.limit}</span>` : ''}<span class="blink ${d.blink === 'R' && ph ? 'on' : ''}">&#9654;</span>${realSpeed ? `<span class="mist">${d.mistakes.length} mistake${d.mistakes.length === 1 ? '' : 's'}</span>` : ''}`;
+    if (!realSpeed) { /* moves and races have their own rules */ }
+    else if (d.v > 53 && t > st.cueUntil - 2800) cue('speed', 'Too fast: ' + Math.round(d.v) + ' / 50', false);
     // Part 3, issue 5: a soft cue before it counts as a mistake (no mistake is added here)
     else if (d.v > 50.5 && d.v <= 53 && t > st.cueUntil) { cue('speed', 'Ease off a little: ' + Math.round(d.v) + ' / 50', false); $('#cue').classList.add('soft'); st.cueUntil = now() + 1500; }
-    if (d.v > 50.5 && d.v <= 53) sp.classList.add('warn');
+    if (realSpeed && d.v > 50.5 && d.v <= 53) sp.classList.add('warn');
   }
   if (st.screen === 'S5' || st.screen === 'S6') {
     const ti = $('#topinfo');
@@ -1774,7 +1824,7 @@ function updateHUD(t) {
       if (idx != null) spot = ` &middot; <span class="spot">Hard spot ahead: ${esc(d.route.spots[idx].label)}</span>`;
     }
     ti.className = 'glass';
-    ti.innerHTML = `<b>${esc(label)}</b> &middot; ${TIMES[d.time]} &middot; ${WEATHERS[d.weather]} &middot; ${fmt(d.t)}${spot}`;
+    ti.innerHTML = d.kind === 'move' || d.kind === 'race' ? modeLabel(d) : `<b>${esc(label)}</b> &middot; ${TIMES[d.time]} &middot; ${WEATHERS[d.weather]} &middot; ${fmt(d.t)}${spot}`;
   }
   if (!st.frozen) {
     if (st.cueUntil && t > st.cueUntil) { $('#cue').style.display = 'none'; st.cueUntil = 0; }
@@ -1807,7 +1857,7 @@ function update(dt, t) {
     const sp = driving ? 170 : 150;
     if (st.keys.left && !st.keys.right) st.wheel -= sp * dt;
     else if (st.keys.right && !st.keys.left) st.wheel += sp * dt;
-    else if (driving && st.drive && st.drive.v > 2) st.wheel -= Math.sign(st.wheel) * Math.min(Math.abs(st.wheel), 220 * dt);
+    else if (driving && st.drive && st.drive.v > 2) st.wheel -= Math.sign(st.wheel) * Math.min(Math.abs(st.wheel), (st.drive.move === 'park' ? 0 : st.drive.move === 'round' ? 70 : 220) * dt);
     st.wheel = clamp(st.wheel, -135, 135);
   }
   if (st.brakeHold && !st.brakeHold.fired && t - st.brakeHold.start >= EXIT_HOLD) {
@@ -1818,7 +1868,7 @@ function update(dt, t) {
   if (st.exitTouch && !st.exitTouch.fired && t - st.exitTouch.start >= EXIT_HOLD) { st.exitTouch.fired = true; startExit('exit_button'); }
   if (st.screen === 'S5' && st.drive) updateDrive(dt);
   // Part 3, issue 1: brake held while standing still in a drive -> tell how to leave
-  if (st.driveHold && st.screen === 'S5' && st.drive) {
+  if (st.driveHold && st.screen === 'S5' && st.drive && st.drive.kind !== 'move') {
     if (st.drive.v > 2) st.driveHold.start = t;
     else if (!st.driveHold.done && t - st.driveHold.start >= EXIT_HOLD) { st.driveHold.done = true; showExitCoach(); }
   }
@@ -1838,13 +1888,22 @@ function loop() {
 }
 
 // ------------------------------------------------------------------ fit the 1600x900 stage into the window
+// On a phone (people scan the QR code) the windshield fills the screen and the car controls
+// lie on top of it as touch controls; the driver's phone opens as a sheet.
+const MOBILE = params.has('mobile') || (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
+document.body.classList.toggle('mobile', MOBILE);
 function fit() {
-  const s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+  const w = MOBILE ? 1218 : 1600, h = MOBILE ? 576 : 900;
+  const s = Math.min(window.innerWidth / w, window.innerHeight / h);
   const el = $('#stage');
   el.style.transform = `scale(${s})`;
-  el.style.left = Math.max(0, (window.innerWidth - 1600 * s) / 2) + 'px';
-  el.style.top = Math.max(0, (window.innerHeight - 900 * s) / 2) + 'px';
+  el.style.left = Math.max(0, (window.innerWidth - w * s) / 2) + 'px';
+  el.style.top = Math.max(0, (window.innerHeight - h * s) / 2) + 'px';
 }
+function phoneOpen(on) { document.body.classList.toggle('phone-open', on); }
+$('#phone-open').addEventListener('click', () => phoneOpen(true));
+$('#phone-close').addEventListener('click', () => phoneOpen(false));
+document.addEventListener('contextmenu', e => { if (MOBILE) e.preventDefault(); });
 window.addEventListener('resize', fit);
 
 // ------------------------------------------------------------------ test panel (facilitator)
@@ -1984,7 +2043,14 @@ function shot(name) {
     case 'lesson': S('LESSON'); st.wheel = 5; renderScreen(); break;
     case 'lessonjoined': S('LESSON'); st.instr = { invited: true, joined: true, joinAt: 0, who: PEOPLE[0] }; st.phone.screen = 'P2'; renderScreen(); toast(ico('check') + 'Mr. Demir joined your session.<br><span style="font-weight:400;font-size:15px;color:#c9d1da">He can see your view and talk to you.</span>', 99999, 'good', true); break;
     case 'hazard': S('S2'); st.instr = { invited: true, joined: true, joinAt: 0, who: PEOPLE[0] }; drive({ kind: 'lesson', time: 1, weather: 0, traffic: 0, lesson: true }, 150, 44); st.screen = 'S5'; renderScreen(); sendHazard('cyclist'); st.drive.hazard.x = 2.6; st.phone.role = 'instructor'; renderPhone(); break;
-    case 'undev': S('S2'); st.wheel = 50; renderScreen(); underDev('Racing with friends'); break;
+    case 'race': S('RACE'); st.wheel = 0; renderScreen(); break;
+    case 'racedrive': S('S2'); startRace(['can', 'elif']); Object.assign(st.drive, { count: 0, raceT: 14.2, z: 420, v: 128, x: 1.4 }); st.drive.rivals[0].z = 436; st.drive.rivals[1].z = 408; break;
+    case 'park': S('S2'); startMove('park'); Object.assign(st.drive, { px: 1, py: 5.6, h: -0.6, rev: true, v: -4, step: 2 }); renderPanel(); break;
+    case 'hill': S('S2'); startMove('hill'); st.drive.step = 1; renderPanel(); break;
+    case 'round': S('S2'); startMove('round'); Object.assign(st.drive, { px: 14, py: -4, h: 0.25, step: 1, entered: true }); renderPanel(); break;
+    case 'merge': S('S2'); startMove('merge'); Object.assign(st.drive, { z: 230, v: 70, step: 3, blink: 'L' }); st.drive.cars.forEach((c, i) => { c.z = 190 + i * 55; }); renderPanel(); break;
+    case 'p8': S('REAL'); st.phone.nr = { name: 'To school', pts: [[12, 80], [34, 58], [58, 52], [80, 22]], spots: ['Roundabout'] }; st.phone.screen = 'P8'; renderPhone(); break;
+    case 'hazcar': S('S2'); st.instr = { invited: true, joined: true, joinAt: 0, who: PEOPLE[0] }; drive({ kind: 'lesson', time: 1, weather: 0, traffic: 0, lesson: true }, 150, 44); st.screen = 'S5'; renderScreen(); sendHazard('car'); st.drive.hazard.x = 2.6; st.bannerUntil = 0; $('#hazard-banner').className = ''; break;
     case 'p1': S('REAL'); break;
     case 'p2': S('REAL'); st.phone.screen = 'P2'; st.phone.sel = 'demir'; renderPhone(); break;
     case 'p4': S('REAL'); st.phone.screen = 'P4'; renderPhone(); break;
